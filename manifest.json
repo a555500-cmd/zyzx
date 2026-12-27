@@ -1,10 +1,11 @@
 {
-  "version": "1.0.75",
+  "version": "1.0.76",
   "notes": "",
-  "builtAt": "2026-12-27T09:55:22.051Z",
+  "builtAt": "2026-12-27T10:04:18.388Z",
+  "commit": "4dc97e08658d1d908d2175168348a0c518fd3937",
   "files": {
     "index.html": {
-      "sha256": "e0e0e386c1f89617698647d4e08267c7b24e7a774df3d13eb36d42a04c5dd5fc",
+      "sha256": "1f6615bc25c6f19b76682067ffa1a1c5999dd24f24f992651395df0be392f92a",
       "size": 772458
     },
     "location.js": {
