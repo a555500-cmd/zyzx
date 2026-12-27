@@ -1,12 +1,12 @@
 {
-  "version": "1.0.77",
+  "version": "1.0.78",
   "notes": "",
   "builtAt": "2026-12-27T10:10:00.658Z",
-  "commit": "89a6d399aafd2b4b2498df79c32b33b5e5a9f3d0",
+  "commit": "7c2659ecb0b0d7ea0f5be8a4c42f3299efa8822f",
   "files": {
     "index.html": {
-      "sha256": "6e6763b3a4396b3e4f5423c7b9ca33e33cfee59698a0c04294f04966f0988c5c",
-      "size": 772458
+      "sha256": "d6369a554cc2b5b526fe40c6c241760a008600fb97bd8cb57c64370f4ddd82ab",
+      "size": 772484
     },
     "location.js": {
       "sha256": "c7a09fac52b30891e26cf5f38671bf028d58f243fa0f23830d2f2b27a5fc0f8e",
