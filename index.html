@@ -36,8 +36,8 @@
       w.TCMSync.newIdStr=function(){return String(nid());};
     })(window);
     </script>
-    <script>window.__TCM_HTML_VER = '1.0.72';</script>
-    <script src="location.js?v=1.0.72"></script>
+    <script>window.__TCM_HTML_VER = '1.0.74';</script>
+    <script src="location.js?v=1.0.74"></script>
 
     <script>
         
@@ -3199,7 +3199,7 @@
            「缓存优先」，地址不带版本串 → 手机永远读第一次缓存的旧 mobile.css，
            旧文件里 #currentNurseBox{display:inline-flex!important} 会把 JS 的隐藏压掉，
            于是「管理员关了护士，手机还显示」。带 ?v= 后地址变化，必定重新下载。 */
-        var ver = window.__TCM_HTML_VER || '1.0.72';
+        var ver = window.__TCM_HTML_VER || '1.0.74';
         var l = document.createElement('link');
         l.rel = 'stylesheet'; l.href = 'mobile.css?v=' + ver;
         l.onerror = function () {
@@ -3330,6 +3330,7 @@ document.getElementById('confirm-layer').addEventListener('click', function (e) 
         <div style="display:flex; gap:8px; align-items:center;">
             <button class="btn btn-success" id="quickBackupBtn">一键备份</button>
             <span id="headerBackupTime" style="font-size:12px;color:var(--success);margin-right:8px;"></span>
+            <button class="btn btn-outline" id="updateCheckBtn" onclick="checkUpdateManual()" title="联网检查是否有新版本（仅下载程序文件，不上传任何数据）">🔄 检查更新</button>
             <button class="btn btn-primary" id="dataQueryBtn">数据查询</button>
             <button class="btn btn-warning" id="adminBtn">管理员</button>
         </div>
@@ -14277,6 +14278,33 @@ function isDesktopClient() {
     return typeof window.pywebview !== 'undefined' && window.pywebview.api;
 }
 
+// ======================== 远程更新检查（桌面版） ========================
+let _updateChecking = false;
+async function checkUpdateManual() {
+    if (!(isDesktopClient() && typeof window.pywebview.api.check_update === 'function')) {
+        showToast('仅桌面版（EXE）支持检查更新，浏览器环境请直接刷新页面', 'warn');
+        return;
+    }
+    if (_updateChecking) return;
+    _updateChecking = true;
+    showToast('正在检查更新，请稍候…', 'info');
+    try {
+        const r = await window.pywebview.api.check_update();
+        if (!r) throw new Error('无返回结果');
+        if (r.ok && r.applied) showToast(r.message || ('已下载新版本 v' + (r.remoteVersion || '') + '，重启程序后生效'), 'success');
+        else if (r.ok) showToast(r.message || ('当前已是最新版本 v' + (r.localVersion || '')), 'success');
+        else showToast(r.message || '检查更新失败，请稍后重试', 'error');
+    } catch (e) {
+        showToast('检查更新失败：' + ((e && e.message) || e), 'error');
+    } finally {
+        _updateChecking = false;
+    }
+}
+/* 宿主后台自动更新完成后回调：提示用户重启生效 */
+window.__tcmUpdateReady = function (ver) {
+    try { showToast('已自动下载新版本 v' + ver + '，关闭后重新打开程序即生效', 'success'); } catch (e) { }
+};
+
 let lvl2Admins = [];
 let backupFolderPath = '';
 
@@ -15363,6 +15391,7 @@ async function saveOrderEdit(orderId, pid) {
             <button type="button" onclick="tcmMoreDo('detail')"><i>📋</i><span>今日明细</span></button>
             <button type="button" onclick="tcmMoreDo('loc')"><i>📍</i><span>切换地点</span></button>
             <button type="button" onclick="tcmMoreDo('admin')"><i>🔑</i><span>管理员</span></button>
+            <button type="button" onclick="tcmMoreDo('update')"><i>🔄</i><span>检查更新</span></button>
         </div>
         <button type="button" class="tms-cancel" onclick="tcmCloseMore()">取消</button>
     </div>
@@ -15406,6 +15435,7 @@ function tcmMoreDo(k) {
         else if (k === 'detail') callFn('openTodayRecordsModal');
         else if (k === 'loc') clickId('headerLocation');
         else if (k === 'admin') clickId('adminBtn');
+        else if (k === 'update') callFn('checkUpdateManual');
     }, 60);
 }
 (function () {
