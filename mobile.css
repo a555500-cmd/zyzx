@@ -1,0 +1,1018 @@
+/* ============================================================
+ * 中医治疗执行系统 · 手机 / 平板界面（移动优先重构版）
+ * 只在网页版加载（EXE 桌面壳不加载），完全不影响桌面端。
+ *
+ * 设计原则：
+ *   1. 一屏之内先看到「今天要干的活」——统计数字 + 患者列表；
+ *      不常用的功能（备份/数据查询/管理员/统计…）全部收进底部「更多」抽屉。
+ *   2. 所有可点区域 ≥ 44px，拇指可达（底部导航、主按钮）。
+ *   3. 关键属性一律 !important：主样式表规则多，且有后续 @media 覆盖。
+ *
+ * ⚠ 历史坑（勿重犯）：
+ *   #currentNurseBox 曾经被写成 display:inline-flex !important，
+ *   压过了 JS 内联的 style.display='none'，导致管理员关了护士手机仍显示。
+ *   隐藏类一律用 .nurse-off + display:none !important。
+ * ============================================================ */
+
+:root { color-scheme: only light; }
+
+@media (max-width: 900px) {
+
+    /* ================= 基础 ================= */
+    html, body {
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+        -webkit-text-size-adjust: 100%;
+        background: #f4f6fa !important;
+    }
+    body { overscroll-behavior-y: contain; }
+    .container {
+        padding: 10px 10px 0 10px !important;
+        padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .local-status { display: none !important; }
+    /* 全局去掉点击高亮蓝框，改用卡片自身反馈 */
+    * { -webkit-tap-highlight-color: transparent; }
+
+    /* ================= 顶部：只留标题 + 地点 ================= */
+    .header {
+        position: static !important;
+        display: grid !important;
+        grid-template-columns: 1fr auto !important;
+        align-items: center !important;
+        gap: 8px !important;
+        margin: 0 0 10px 0 !important;
+        padding: 6px 2px 10px 2px !important;
+        background: transparent !important;
+        border-bottom: 1px solid #e5e9f0 !important;
+    }
+    .header h1 {
+        grid-column: 1 !important;
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        letter-spacing: .3px !important;
+        text-align: left !important;
+        margin: 0 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        color: #1e293b !important;
+    }
+    .header > div { display: none !important; }          /* 备份/查询/管理员 → 收进「更多」 */
+    #headerBackupTime { display: none !important; }
+
+    /* 地点胶囊：右上角，图标 + 名称 + 切换 */
+    #headerLocation.loc-chip {
+        grid-column: 2 !important;
+        justify-self: end !important;
+        min-height: 38px !important;
+        padding: 4px 10px 4px 5px !important;
+        gap: 6px !important;
+        font-size: 13px !important;
+        white-space: nowrap !important;
+        flex: 0 0 auto !important;
+        border-radius: 999px !important;
+        background: #fff !important;
+        border: 1px solid #dbe4f0 !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .06) !important;
+    }
+    #headerLocation .loc-chip-label { display: none !important; }
+    #headerLocation .loc-chip-icon { width: 26px !important; height: 26px !important; font-size: 12px !important; }
+    #headerLocation .loc-chip-name { font-size: 14px !important; font-weight: 600 !important; color: #1e293b !important; }
+    #headerLocation .loc-chip-caret { padding: 3px 6px !important; font-size: 10px !important; border-radius: 999px !important; }
+
+    /* ================= 主副页切换 ================= */
+    .nav-tabs {
+        width: 100% !important;
+        display: flex !important;
+        gap: 6px !important;
+        padding: 4px !important;
+        margin-bottom: 10px !important;
+        background: #e8edf5 !important;
+        border-radius: 12px !important;
+        border: 0 !important;
+        overflow: visible !important;
+    }
+    .nav-tab {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        min-height: 38px !important;
+        border: 0 !important;
+        border-radius: 9px !important;
+        background: transparent !important;
+        color: #5b6b82 !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+    }
+    .nav-tab.active {
+        background: #fff !important;
+        color: #1e5eff !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .12) !important;
+    }
+
+    /* ================= 上班人员：两列小卡片（v1.0.50 按 360px 重排）=================
+       原来是一行横滑 chip，但「当前上班人员：」「当前上班治疗师：」这类长标签
+       在小屏上被 flex 压成竖排（一个字占一行），比原来更难用。
+       现在每个字段是独立 .wd-item 小卡片：标签在左、下拉在右，排成两列。 */
+    .working-doctors {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 7px !important;
+        padding: 8px !important;
+        margin-bottom: 8px !important;
+        background: #fff !important;
+        border: 1px solid #e5e9f0 !important;
+        border-radius: 12px !important;
+        font-size: 11.5px !important;
+        line-height: 1.3 !important;
+        color: #64748b !important;
+        overflow: visible !important;
+    }
+    .working-doctors .wd-item {
+        display: flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 4px 8px !important;
+        background: #f7f9fc !important;
+        border: 1px solid #e7edf6 !important;
+        border-radius: 9px !important;
+        box-sizing: border-box !important;
+    }
+    .working-doctors .wd-label {
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+        font-size: 11.5px !important;
+        color: #6b7a90 !important;
+        letter-spacing: -.25px !important;
+    }
+    .working-doctors .wd-item select {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        color: #1e293b !important;
+        padding: 3px 2px !important;
+        min-height: 30px !important;
+        border: none !important;
+        border-radius: 6px !important;
+        background: transparent !important;
+        text-align: left !important;
+        text-align-last: left !important;
+    }
+    /* 护士单独占一整行（放两列里第三格会空着，不好看） */
+    #currentNurseBox.wd-item { grid-column: 1 / -1 !important; }
+
+    /* ★ 护士隐藏：唯一的隐藏入口，必须能压过任何显示规则 */
+    #adminWorkNurseBox {
+        display: inline-flex;
+        align-items: center !important;
+        gap: 6px !important;
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+    }
+    #currentNurseBox.nurse-off, #adminWorkNurseBox.nurse-off { display: none !important; }
+
+    /* ================= 统计：4 个一行，极简紧凑（v1.0.50 按 360px 视口重排）================= */
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 6px !important;
+        margin-bottom: 8px !important;
+    }
+    .stat-card {
+        padding: 7px 3px !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        border-radius: 10px !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .06) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 0 !important;
+    }
+    .stat-card h3 {
+        font-size: 9.5px !important;
+        font-weight: 500 !important;
+        color: #8896ab !important;
+        margin: 0 0 1px !important;
+        white-space: nowrap !important;
+        letter-spacing: -0.3px !important;
+        line-height: 1.2 !important;
+    }
+    .stat-card .number {
+        font-size: 19px !important;
+        font-weight: 700 !important;
+        line-height: 1.05 !important;
+        margin: 0 !important;
+    }
+    /* 统计查询入口已收进「更多」；卡片上不放按钮，四张卡才能等高、更清爽 */
+    .stat-card .stat-btn { display: none !important; }
+    .stat-card #todayZhenJiuDetail, .stat-card #todayTuiNaDetail { font-size: 9px !important; }
+
+    /* 4 列小卡片里 4px 渐变条太抢眼，压成 2px 的细边 */
+    .stat-card::before { height: 2px !important; opacity: .55 !important; }
+
+    /* ================= 主布局：单栏 + 底部视图切换 ================= */
+    .tcm-layout {
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        grid-template-columns: none !important;
+    }
+    .tcm-left, .tcm-right {
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    .tcm-right { margin-top: 0 !important; padding: 12px !important; border-radius: 12px !important; }
+    body[data-mobile-view="patients"] .tcm-right { display: none !important; }
+    body[data-mobile-view="today"] .tcm-left { display: none !important; }
+
+    .patients-grid {
+        height: auto !important;
+        max-height: none !important;
+        padding: 12px 10px !important;
+        border-radius: 12px !important;
+    }
+    /* 标题行：上「近7日开单 + 地点筛选」，下「新建 + 状态」 */
+    .patients-grid > div:first-child {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        margin-bottom: 10px !important;
+    }
+    .patients-grid > div:first-child > div {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+    .patients-grid > div:first-child h3 { font-size: 15px !important; margin: 0 !important; }
+    #locationFilter {
+        font-size: 12px !important;
+        padding: 5px 8px !important;
+        min-height: 32px !important;
+        border-radius: 8px !important;
+        margin-left: auto !important;
+    }
+    #newCourse { flex: 1 1 0 !important; min-width: 0 !important; }
+    #patientSearchBtn { flex: 1 1 0 !important; min-width: 0 !important; }
+    #filterStatus { flex: 1 1 100% !important; margin-top: 2px !important; }
+    /* 临时执行 → 已放底部导航 */
+    #tempExecute { display: none !important; }
+
+    /* 患者列表：两列排（一行两个），一屏能看 4~6 人 */
+    .patients-list {
+        max-height: none !important;
+        overflow: visible !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 7px !important;
+    }
+    /* 患者卡片：两列紧凑版，所有文字单行不折 */
+    .patient-card {
+        min-width: 0 !important;
+        min-height: 0 !important;
+        padding: 8px 9px !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .07) !important;
+        transition: transform .12s ease, box-shadow .12s ease !important;
+    }
+    .patient-card:active {
+        transform: scale(.985) !important;
+        box-shadow: 0 0 0 2px rgba(45, 140, 240, .35) !important;
+    }
+    .patient-card .name {
+        font-size: 15px !important;
+        line-height: 1.3 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        display: inline-block !important;
+        vertical-align: middle !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    /* 跨地点提示徽标：窄卡里缩到最小，宁可换行也不撑破卡片 */
+    .patient-card > span[style*="fef3c7"] {
+        margin-left: 4px !important;
+        padding: 0 4px !important;
+        font-size: 9.5px !important;
+        border-radius: 6px !important;
+        vertical-align: middle !important;
+    }
+    .patient-card .date {
+        font-size: 10.5px !important;
+        line-height: 1.3 !important;
+        margin: 1px 0 5px 0 !important;
+        color: #8a95a6 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    .patient-card .date small { font-size: 9.5px !important; }
+    .patient-card .diagnosis {
+        font-size: 10.5px !important;
+        padding: 3px 6px !important;
+        margin: 0 0 5px 0 !important;
+        border-radius: 6px !important;
+        line-height: 1.3 !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden !important;
+        word-break: break-all !important;
+    }
+    .patient-card .progress-bar { height: 4px !important; margin: 0 0 4px 0 !important; }
+    .patient-card .status-info { margin: 0 !important; font-size: 10.5px !important; }
+    .patient-card .status-info .tag { font-size: 10px !important; padding: 1px 6px !important; margin: 0 !important; }
+    .patient-card .status-info small { font-size: 10.5px !important; }
+
+    /* ================= 底部主导航（4 项，图标 + 小字） ================= */
+    #tcmMobileTabs {
+        display: flex !important;
+        position: fixed !important;
+        left: 0 !important; right: 0 !important; bottom: 0 !important;
+        z-index: 99990 !important;
+        background: rgba(255, 255, 255, .97) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid #e5e9f0 !important;
+        box-shadow: 0 -2px 16px rgba(15, 23, 42, .08) !important;
+        padding: 5px 6px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 2px !important;
+    }
+    #tcmMobileTabs button {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 1px !important;
+        min-height: 50px !important;
+        padding: 4px 2px !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        background: transparent !important;
+        color: #7c8aa0 !important;
+        cursor: pointer !important;
+    }
+    #tcmMobileTabs button .mt-ico {
+        font-style: normal !important;
+        font-size: 19px !important;
+        line-height: 1.1 !important;
+        filter: grayscale(.35);
+    }
+    #tcmMobileTabs button .mt-txt {
+        font-style: normal !important;
+        font-size: 10.5px !important;
+        font-weight: 600 !important;
+        letter-spacing: .2px !important;
+    }
+    #tcmMobileTabs button.active { color: #1e5eff !important; background: #eef3ff !important; }
+    #tcmMobileTabs button.active .mt-ico { filter: none; }
+    #tcmMobileTabs button:active { background: #e8eef9 !important; }
+
+    /* ================= 「更多」底部抽屉 ================= */
+    body.tms-lock { overflow: hidden !important; }
+    /* 抽屉打开时连同步胶囊一起藏起来，否则它会浮在抽屉上方挡住「管理员」那一格 */
+    body.tms-lock #tcmSyncBadge { display: none !important; }
+    #tcmMoreSheet {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 100000 !important;
+    }
+    #tcmMoreSheet .tms-mask {
+        position: absolute; inset: 0;
+        background: rgba(15, 23, 42, .42);
+        animation: tmsFade .16s ease;
+    }
+    #tcmMoreSheet .tms-body {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        background: #fff;
+        border-radius: 18px 18px 0 0;
+        padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -8px 30px rgba(15, 23, 42, .18);
+        animation: tmsUp .2s cubic-bezier(.22, .61, .36, 1);
+    }
+    #tcmMoreSheet .tms-grab {
+        width: 38px; height: 4px; border-radius: 2px;
+        background: #d8dfe9; margin: 0 auto 10px;
+    }
+    #tcmMoreSheet .tms-title {
+        font-size: 13px; font-weight: 600; color: #64748b;
+        margin: 0 2px 10px;
+    }
+    #tcmMoreSheet .tms-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+    }
+    #tcmMoreSheet .tms-grid button {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 3px; min-height: 66px; padding: 6px 2px;
+        border: 1px solid #e8eef7; border-radius: 12px;
+        background: #f8fafd; color: #334155;
+        font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    #tcmMoreSheet .tms-grid button > i { font-style: normal; font-size: 20px; line-height: 1.1; }
+    #tcmMoreSheet .tms-grid button:active { background: #eaf1fc; transform: scale(.97); }
+    #tcmMoreSheet .tms-cancel {
+        width: 100%; min-height: 46px; margin-top: 12px;
+        border: 0; border-radius: 12px;
+        background: #f1f5f9; color: #475569;
+        font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    @keyframes tmsFade { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes tmsUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
+
+    /* ================= 云同步：固定宽度胶囊，不再抖动 ================= */
+    #tcmSyncBadge {
+        right: 10px !important;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+        width: 88px !important;
+        min-width: 88px !important;
+        max-width: 88px !important;
+        box-sizing: border-box !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        white-space: nowrap !important;
+        font-size: 11px !important;
+        padding: 6px 8px !important;
+        gap: 5px !important;
+        border-radius: 999px !important;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, .14) !important;
+    }
+    #tcmSyncBadge .txt {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        text-align: center !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+    #tcmSyncPanel {
+        left: 6px !important; right: 6px !important;
+        width: auto !important; max-width: none !important;
+        bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+        max-height: 66vh !important;
+        border-radius: 16px !important;
+        padding: 16px !important;
+    }
+    #tcmSyncPanel input, #tcmSyncPanel button { min-height: 44px !important; }
+    #tcmLocMenu { max-width: calc(100vw - 20px) !important; }
+    #tcmLocManager > div { width: 96vw !important; max-height: 82vh !important; }
+
+    /* ================= 弹窗 / 表格 ================= */
+    /* ★ 弹窗必须盖住底部导航(99990)与同步胶囊(99998)。
+       主样式里 .modal 的 z-index 只有 999，手机上弹窗底部会被导航栏切掉、
+       胶囊还浮在弹窗上面（截图里「临时执行」底部被挡住就是这个原因）。 */
+    .modal { z-index: 99999 !important; }
+
+    .modal-content {
+        width: 96vw !important; max-width: 96vw !important;
+        overflow-x: auto !important;
+        padding: 14px !important;
+        border-radius: 16px !important;
+        max-height: 92vh !important;
+    }
+    .modal-header h2 { font-size: 16px !important; }
+
+    /* ============ 临时执行弹窗：全屏式，内容区独立滚动 ============ */
+    #tempExecuteModal { align-items: center !important; }
+    #tempExecuteModal .modal-content {
+        width: 96vw !important;
+        max-width: 96vw !important;
+        max-height: 92vh !important;
+        padding: 0 !important;
+        overflow: hidden !important;          /* 滚动交给内部两个区域 */
+        display: flex !important;
+        flex-direction: column !important;
+        border-radius: 18px !important;
+        background: #fff !important;
+    }
+    #tempExecuteModal .modal-header {
+        flex: 0 0 auto !important;
+        padding: 12px 14px !important;
+        border-radius: 18px 18px 0 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+    }
+    #tempExecuteModal .modal-header h2 { font-size: 16px !important; margin: 0 !important; }
+    #tempExecuteModal .modal-header .close { font-size: 24px !important; line-height: 1 !important; }
+
+    /* 表单区：占满剩余高度，自己滚 */
+    #tempExecuteModal .form-section {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        background: #fff !important;
+    }
+    /* 姓名 / 开始时间：等宽两列，标签在上不换行 */
+    #tempExecuteModal .form-group[style*="flex"] {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+        align-items: start !important;
+    }
+    #tempExecuteModal .form-group[style*="flex"] > div {
+        flex: none !important;
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+    #tempExecuteModal .form-group label {
+        display: block !important;
+        font-size: 12px !important;
+        margin-bottom: 5px !important;
+        white-space: nowrap !important;
+        line-height: 1.2 !important;
+    }
+    /* 「计划起点，可改」「可多选」这类说明文字在窄屏会把标签挤成两行，直接收起 */
+    #tempExecuteModal .form-group label span { display: none !important; }
+    #tempExecuteModal input.form-control {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        min-height: 42px !important;
+        padding: 9px 10px !important;
+        font-size: 15px !important;
+    }
+
+    /* 项目清单：两列紧凑网格 */
+    #tempProjectList {
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border: none !important;
+        padding: 0 !important;
+        background: transparent !important;
+    }
+    #tempProjectList > div {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 7px !important;
+        padding: 0 !important;
+        border: none !important;
+    }
+    /* 单个项目：未选中时只一行；选中后跨两列，执行人/次数/时间才有空间排 */
+    #tempProjectList .temp-proj {
+        flex: none !important;
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 7px 8px !important;
+        border-radius: 9px !important;
+        background: #fff !important;
+    }
+    #tempProjectList .temp-proj.sel {
+        grid-column: 1 / -1 !important;
+        background: #f7f9ff !important;
+    }
+    #tempProjectList .temp-proj > div:first-child {
+        gap: 6px !important;
+        min-height: 22px !important;
+    }
+    #tempProjectList .temp-proj label {
+        font-size: 12.5px !important;
+    }
+    /* 选中后展开的「执行人 × 次数 计划时间 同前」一行，允许换行不溢出 */
+    #tempProjectList .temp-proj.sel > div:nth-child(2) {
+        margin-top: 6px !important;
+        padding-left: 0 !important;
+        gap: 5px !important;
+        flex-wrap: wrap !important;
+    }
+    #tempProjectList select {
+        width: auto !important;
+        min-width: 66px !important;
+        max-width: 108px !important;
+        font-size: 12px !important;
+        padding: 3px 4px !important;
+        min-height: 30px !important;
+    }
+    #tempProjectList input[type="number"] {
+        width: 38px !important;
+        min-height: 30px !important;
+        font-size: 12px !important;
+        padding: 3px !important;
+    }
+
+    /* 底部按钮固定，永远可见 */
+    #tempExecuteModal .modal-content > div:last-child {
+        flex: 0 0 auto !important;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+        border-top: 1px solid #eef1f6 !important;
+        background: #fff !important;
+        border-radius: 0 0 18px 18px !important;
+        gap: 10px !important;
+    }
+    #tempExecuteModal .modal-content > div:last-child .btn {
+        flex: 1 !important;
+        min-height: 44px !important;
+        padding: 10px !important;
+        font-size: 15px !important;
+    }
+
+    /* 弹窗打开时收起同步胶囊，避免浮在弹窗右下角挡内容 */
+    body:has(.modal[style*="flex"]) #tcmSyncBadge { display: none !important; }
+    #detailModal table, #unifiedQueryModal table,
+    #todayRecordsModal table, #uqDetailTable table { min-width: 540px !important; }
+    .uq-panel { overflow-x: auto !important; }
+    .confirm-box { width: 92vw !important; }
+
+    /* ============================================================
+     * 浮层层级（v1.0.51 修：手机点「删除」没反应）
+     * 主样式里 #confirm-layer 是 99998，而手机上 .modal 被抬到 99999 →
+     * 确认框整个弹在弹窗【后面】，用户看到的就是"点了删除什么都不发生"。
+     * 同理 toast(99999，DOM 更靠前) 也被弹窗盖住，"删除成功"提示看不到。
+     * 层级：弹窗 99999 < 记录时间浮层 < 开单编辑框 < 确认框 < toast
+     * ============================================================ */
+    #confirm-layer { z-index: 100010 !important; }
+    #recTimePop { z-index: 100005 !important; }
+    #orderEditModal { z-index: 100006 !important; }
+    #tcmLocMenu { z-index: 100008 !important; }
+    #toast-layer { z-index: 100020 !important; }
+    /* 确认框自身：竖排按钮时让「确定」更醒目、避免误触 */
+    #confirm-layer .confirm-box { max-height: 80vh !important; }
+    #confirm-layer .confirm-msg { font-size: 14px !important; line-height: 1.65 !important; }
+    #confirm-layer .confirm-actions .btn { min-height: 46px !important; }
+
+    /* ============================================================
+     * 患者详情（手机版）：全屏化 + 紧凑信息卡 + 项目两列网格
+     * 之前是 96vw 浮层、患者卡 18px 内边距 + 4 项信息横排挤压，
+     * 项目卡里「执行」按钮独占一行 → 一屏只能看 2 个项目。
+     * ============================================================ */
+    #detailModal { align-items: stretch !important; }
+    /* ⚠ 别用 width:100vw —— 父层 .modal-content 的入场动画 wbModalIn 结束时
+       会留下 transform: scale(.985)，实测把 390 宽的弹窗压成 364、内容被挤；
+       而且 width 会被 max-width 链式约束到 370。改用四边钉死 + 关动画，最稳。 */
+    #detailModal .modal-content {
+        position: absolute !important;
+        left: 0 !important; right: 0 !important; top: 0 !important; bottom: 0 !important;
+        width: auto !important; height: auto !important;
+        max-width: none !important; max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+        background: #f4f6fa !important;
+        box-shadow: none !important;
+        animation: none !important;
+        transform: none !important;
+    }
+    /* 标题栏固定，内容区自己滚（否则长列表滚到底会找不着关闭按钮） */
+    #detailModal .modal-header {
+        flex: 0 0 auto !important;
+        position: relative !important;
+        z-index: 5 !important;
+        margin: 0 !important;
+        /* 写死高度：里面的 × 按钮 34px + emoji 行高会让 13px 内边距撑到 65px */
+        height: 46px !important;
+        box-sizing: border-box !important;
+        padding: 0 14px !important;
+        background: #fff !important;
+        border-bottom: 1px solid #eef1f6 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+    }
+    #detailModal .modal-header h2 { margin: 0 !important; font-size: 16px !important; font-weight: 600 !important; line-height: 1.25 !important; }
+    #detailModal .modal-header .close { font-size: 26px !important; line-height: 1 !important; padding: 0 4px !important; }
+    #patientDetailBody {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        overscroll-behavior: contain !important;
+        padding: 10px 10px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* ---- 患者信息卡 ---- */
+    #detailModal .pd-card {
+        padding: 12px 13px !important;
+        margin-bottom: 12px !important;
+        border-radius: 14px !important;
+        box-shadow: 0 6px 16px rgba(102, 126, 234, .22) !important;
+    }
+    #detailModal .pd-head { margin-bottom: 8px !important; gap: 8px !important; }
+    #detailModal .pd-name {
+        font-size: 17px !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    #detailModal .pd-badge { flex: 0 0 auto !important; font-size: 11px !important; padding: 4px 9px !important; white-space: nowrap !important; }
+    /* 标签在上、值在下，两列排 —— 这样「最近开单 2026-11-16 08:29:15」不会从中间断开 */
+    #detailModal .pd-info {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px 10px !important;
+        font-size: 12.5px !important;
+        opacity: .96 !important;
+    }
+    #detailModal .pd-info-item {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 1px !important;
+        min-width: 0 !important;
+        line-height: 1.25 !important;
+    }
+    #detailModal .pd-k { font-size: 11px !important; opacity: .82 !important; white-space: nowrap !important; }
+    #detailModal .pd-v {
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    #detailModal .pd-info-item.pd-w { grid-column: 1 / -1 !important; }
+    #detailModal .pd-diag { margin-top: 8px !important; padding: 8px 9px !important; font-size: 12px !important; line-height: 1.45 !important; }
+    #detailModal .pd-bar { height: 6px !important; margin-top: 8px !important; }
+
+    /* ---- 板块标题 ---- */
+    #detailModal .pd-sect { margin: 0 0 8px 0 !important; font-size: 13.5px !important; }
+    #detailModal .pd-hint { display: none !important; }   /* 手机上「点击项目可直接执行」太啰嗦，按钮本身够明显 */
+    #detailModal .pd-main { margin-bottom: 10px !important; }
+
+    /* ---- 项目汇总：两列紧凑卡 ---- */
+    #detailModal .pd-proj-grid { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+    #detailModal .pd-proj {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        padding: 7px 9px !important;
+        border-radius: 10px !important;
+        background: #fff !important;
+        border: 1px solid #e6ebf2 !important;
+        box-shadow: 0 1px 3px rgba(16, 24, 40, .04) !important;
+    }
+    #detailModal .pd-proj > div:first-child { margin-bottom: 3px !important; }
+    #detailModal .pd-pname {
+        display: block !important;
+        font-size: 13.5px !important;
+        font-weight: 600 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    #detailModal .pd-prow { gap: 4px !important; margin-bottom: 3px !important; line-height: 1.2 !important; }
+    #detailModal .pd-done { font-size: 12.5px !important; }
+    #detailModal .pd-remain { font-size: 11px !important; white-space: nowrap !important; }
+    #detailModal .pd-pbar { height: 4px !important; }
+    #detailModal .pd-pact { margin-top: auto !important; padding-top: 6px !important; }
+    #detailModal .pd-exec {
+        width: 100% !important;
+        min-height: 30px !important;
+        padding: 4px 0 !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        line-height: 1.1 !important;
+        border-radius: 8px !important;
+    }
+
+    /* ---- 操作按钮：两列网格，打印日期块 / 备注整行 ---- */
+    #detailModal .pd-actions {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+        padding: 10px !important;
+        margin-top: 12px !important;
+        border-radius: 12px !important;
+    }
+    #detailModal .pd-actions > .btn {
+        width: 100% !important;
+        min-height: 42px !important;
+        margin: 0 !important;
+        padding: 8px 6px !important;
+        font-size: 13px !important;
+        border-radius: 10px !important;
+    }
+    #detailModal .pd-printrow,
+    #detailModal .pd-remark {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+    }
+    #detailModal .pd-printrow {
+        display: grid !important;
+        grid-template-columns: auto 1fr !important;
+        align-items: center !important;
+        gap: 6px 8px !important;
+        padding: 8px 10px !important;
+    }
+    #detailModal .pd-printrow > span { font-size: 12px !important; white-space: nowrap !important; }
+    #detailModal .pd-printrow input[type="date"] {
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 38px !important;
+        padding: 5px 6px !important;
+        font-size: 13px !important;
+    }
+    /* 按钮独占一行 → 360px 下「打印该日详单」不会再被挤出圆角框外 */
+    #detailModal .pd-printrow .btn {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        min-height: 40px !important;
+        padding: 7px 10px !important;
+        font-size: 13px !important;
+        white-space: nowrap !important;
+    }
+    #detailModal .pd-remark { padding: 8px 10px !important; }
+    #detailModal .pd-remark > div > div:last-child { font-size: 15px !important; }
+
+    /* ---- 开单历史 / 执行记录：去掉嵌套滚动，交给整页滚 ---- */
+    #detailModal .pd-orders, #detailModal .pd-recs { margin-top: 14px !important; }
+    #detailModal .pd-orders > div,
+    #detailModal .pd-recs > div { max-height: none !important; overflow-y: visible !important; overflow-x: auto !important; padding-right: 0 !important; }
+    #detailModal .pd-orders h4, #detailModal .pd-recs h4 { font-size: 13.5px !important; margin-bottom: 8px !important; flex-wrap: wrap !important; gap: 4px !important; }
+    #detailModal table { min-width: 460px !important; font-size: 12px !important; }
+    #detailModal table th, #detailModal table td { padding: 6px 8px !important; }
+
+    /* ================= 体检卡模块 ================= */
+    .tijian-tabs {
+        overflow-x: auto !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+        scrollbar-width: none;
+    }
+    .tijian-tabs::-webkit-scrollbar { display: none; }
+    .tijian-tab { flex: 0 0 auto !important; white-space: nowrap !important; border-radius: 10px !important; }
+    .admin-bar { flex-wrap: wrap !important; gap: 8px !important; }
+    .admin-login { flex-wrap: wrap !important; }
+    .tijian-card { padding: 12px !important; border-radius: 12px !important; }
+    .form-row { flex-direction: column !important; gap: 12px !important; }
+
+    /* ================= 通用触摸尺寸 ================= */
+    .btn { min-height: 44px !important; border-radius: 10px !important; }
+    input, select, textarea { font-size: 16px !important; }   /* 16px 以下 iOS 会自动放大页面 */
+
+    /* ================= 患者查询弹窗（手机全屏 sheet） ================= */
+    #searchModal { align-items: stretch !important; padding: 0 !important; }
+    #searchModal .modal-content {
+        position: absolute !important;
+        inset: 0 !important;
+        width: auto !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        animation: none !important;      /* 入场动画残留 scale(.985) 会把宽度压窄 */
+        transform: none !important;
+    }
+    #searchModal .modal-content > div:first-child {
+        flex: 0 0 auto !important;
+        height: 46px !important;
+        padding: 0 14px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+    }
+    #searchModal .modal-content > div:first-child h2 { font-size: 16px !important; }
+    #searchModal .modal-content > div:nth-child(2) {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        overscroll-behavior: contain !important;
+        padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    /* 搜索行：输入框独占一行，查询 / 重置各占一半 */
+    #searchModal .modal-content > div:nth-child(2) > div:first-child {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+        margin-bottom: 8px !important;
+    }
+    #searchModal .modal-content > div:nth-child(2) > div:first-child > div:first-child {
+        grid-column: 1 / -1 !important;
+        flex: none !important;
+    }
+    #searchModal #searchKeyword {
+        padding: 10px 12px 10px 36px !important;
+        font-size: 14px !important;
+    }
+    #searchModal .modal-content > div:nth-child(2) > div:first-child > button {
+        width: 100% !important;
+        min-height: 42px !important;
+        padding: 0 !important;
+        font-size: 14px !important;
+    }
+    /* 高级筛选：纵向排，按钮整行 */
+    #searchModal details { margin-bottom: 8px !important; }
+    #searchModal details > summary { font-size: 12.5px !important; padding: 6px 0 !important; }
+    #searchModal details > div {
+        flex-direction: column !important;
+        gap: 8px !important;
+        padding: 9px 10px !important;
+    }
+    #searchModal details input[type="date"] { min-height: 38px !important; font-size: 13px !important; }
+    #searchModal details > div > div:last-child { align-self: stretch !important; }
+    #searchModal details button { width: 100% !important; min-height: 38px !important; font-size: 13px !important; }
+    /* 结果区跟着内容区一起滚，不再内嵌滚动条 */
+    #searchModal #searchResult { max-height: none !important; overflow: visible !important; }
+
+    /* 结果表格 → 卡片列表（手机上 9 列表格放不下） */
+    #searchModal .search-table {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        border: none !important;
+        background: transparent !important;
+    }
+    #searchModal .search-table thead { display: none !important; }
+    #searchModal .search-table tbody { display: block !important; }
+    #searchModal .search-table tbody tr {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        gap: 3px 8px !important;
+        padding: 10px 11px !important;
+        margin-bottom: 7px !important;
+        background: #fff !important;
+        border: 1px solid #e8edf4 !important;
+        border-radius: 10px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .05) !important;
+    }
+    #searchModal .search-table tbody tr:hover { transform: none !important; }
+    #searchModal .search-table tbody td {
+        display: block !important;
+        padding: 0 !important;
+        border: none !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        white-space: nowrap !important;
+        text-overflow: ellipsis !important;
+    }
+    #searchModal .search-table tbody td:nth-child(1) { display: none !important; }   /* 序号 */
+    #searchModal .search-table tbody td:nth-child(2) { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+    #searchModal .search-table tbody td:nth-child(3) { grid-column: 1; grid-row: 1; font-size: 15.5px !important; font-weight: 700 !important; line-height: 1.25 !important; }
+    #searchModal .search-table tbody td:nth-child(4) { grid-column: 1 / -1; grid-row: 2; font-size: 11px !important; }
+    #searchModal .search-table tbody td:nth-child(5) { grid-column: 1; grid-row: 3; font-size: 12px !important; }
+    #searchModal .search-table tbody td:nth-child(6) { grid-column: 2; grid-row: 3; font-size: 12px !important; justify-self: end; }
+    #searchModal .search-table tbody td:nth-child(7) { grid-column: 1 / -1; grid-row: 4; margin-top: 5px !important; white-space: normal !important; }
+    #searchModal .search-table tbody td:nth-child(8) { grid-column: 1; grid-row: 5; font-size: 11px !important; align-self: center; margin-top: 4px !important; }
+    #searchModal .search-table tbody td:nth-child(9) { grid-column: 2; grid-row: 5; justify-self: end; margin-top: 4px !important; white-space: normal !important; }
+    #searchModal .search-table .action-btn {
+        padding: 6px 12px !important;
+        font-size: 12.5px !important;
+        border-radius: 8px !important;
+    }
+    #searchModal .search-result-empty { padding: 40px 12px !important; font-size: 13px !important; }
+    /* 拼音联想下拉：别盖满整屏 */
+    #search-suggest-dropdown { max-height: 44vh !important; }
+    #search-suggest-dropdown .suggest-item { padding: 10px 12px !important; font-size: 13px !important; }
+}
+
+@media (max-width: 380px) {
+    .header h1 { font-size: 16px !important; }
+    .stat-card .number { font-size: 23px !important; }
+    .btn { font-size: 12px !important; padding: 6px 8px !important; }
+    #tcmMobileTabs button .mt-txt { font-size: 10px !important; }
+    #tcmSyncBadge { width: 82px !important; min-width: 82px !important; max-width: 82px !important; }
+
+    /* 小屏（360px 档）患者详情再收一档 */
+    #detailModal .pd-name { font-size: 16px !important; }
+    #detailModal .pd-v { font-size: 11.5px !important; }
+    #detailModal .pd-proj-grid { gap: 6px !important; }
+    #detailModal .pd-proj { padding: 7px 8px !important; }
+    #detailModal .pd-pname { font-size: 12.5px !important; }
+    #detailModal .pd-exec { font-size: 12px !important; }
+    #detailModal .pd-actions { gap: 6px !important; padding: 8px !important; }
+    #detailModal .pd-actions > .btn { font-size: 12px !important; padding: 8px 4px !important; }
+    #detailModal .pd-printrow { gap: 6px !important; padding: 7px 8px !important; }
+    #detailModal .pd-printrow .btn { padding: 6px 8px !important; font-size: 11.5px !important; }
+
+    /* 小屏患者卡再收一档（两列仍要放得下姓名 + 日期 + 进度） */
+    .patient-card { padding: 7px 8px !important; }
+    .patient-card .name { font-size: 14px !important; }
+    .patient-card .date { font-size: 10px !important; }
+    .patient-card > span[style*="fef3c7"] { font-size: 9px !important; padding: 0 3px !important; margin-left: 2px !important; }
+}
+
+/* 超窄屏（≤330px，如旧机 320 宽）：两列会把姓名压成「蒋桂…」，退回单列 */
+@media (max-width: 330px) {
+    .patients-list { grid-template-columns: 1fr !important; }
+    .patient-card .name { font-size: 15px !important; }
+    .patient-card .date { font-size: 11px !important; }
+}
