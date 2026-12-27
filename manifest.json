@@ -1,0 +1,23 @@
+{
+  "version": "1.0.74",
+  "notes": "",
+  "builtAt": "2026-12-27T09:27:49.449Z",
+  "files": {
+    "index.html": {
+      "sha256": "30b6f8029408ffec57aa1f29b4763580e030e07b22e9c1cf3bceed4cbfebf54b",
+      "size": 772458
+    },
+    "location.js": {
+      "sha256": "c7a09fac52b30891e26cf5f38671bf028d58f243fa0f23830d2f2b27a5fc0f8e",
+      "size": 26658
+    },
+    "mobile.css": {
+      "sha256": "0516a6e11f41d6f030bc8528c0c49b80bde8e1ac932b2f660e135fde1f1cd66e",
+      "size": 44359
+    },
+    "shim.js": {
+      "sha256": "8ae06047efe68bdcfd5fb55f17dd68a0eff1e2af76f1ab2e6bedef4a8ae924da",
+      "size": 33706
+    }
+  }
+}
